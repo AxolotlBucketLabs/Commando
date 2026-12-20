@@ -71,7 +71,7 @@ class PacketHooker implements Listener {
 		if(count($targets) !== 1){
 			return;
 		}
-		$player = $targets[0]->getPlayer();
+		$player = array_values($targets)[0]->getPlayer();
 		if($player === null){
 			return;
 		}

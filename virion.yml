@@ -2,5 +2,5 @@ name: Commando
 antigen: CortexPE\Commando
 api: 5.53.0
 php: "8.4"
-version: 3.3.1
+version: 3.3.2
 authors: [AxolotlBucketLabs, CortexPE]
