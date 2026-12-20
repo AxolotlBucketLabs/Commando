@@ -33,11 +33,9 @@ namespace CortexPE\Commando;
 use CortexPE\Commando\exception\HookAlreadyRegistered;
 use CortexPE\Commando\store\SoftEnumStore;
 use CortexPE\Commando\traits\IArgumentable;
-use muqsit\simplepackethandler\SimplePacketHandler;
 use pocketmine\command\CommandSender;
-use pocketmine\event\EventPriority;
 use pocketmine\event\Listener;
-use pocketmine\network\mcpe\NetworkSession;
+use pocketmine\event\server\DataPacketSendEvent;
 use pocketmine\network\mcpe\protocol\AvailableCommandsPacket;
 use pocketmine\network\mcpe\protocol\serializer\AvailableCommandsPacketAssembler;
 use pocketmine\network\mcpe\protocol\serializer\AvailableCommandsPacketDisassembler;
@@ -47,14 +45,13 @@ use pocketmine\network\mcpe\protocol\types\command\CommandParameter;
 use pocketmine\network\mcpe\protocol\types\command\CommandSoftEnum;
 use pocketmine\plugin\Plugin;
 use pocketmine\Server;
+use function count;
 use function array_values;
 use function spl_object_id;
 
 class PacketHooker implements Listener {
 	/** @var bool */
 	private static bool $isRegistered = false;
-	/** @var bool */
-	private static bool $isIntercepting = false;
 
 	public static function isRegistered(): bool {
 		return self::$isRegistered;
@@ -65,35 +62,48 @@ class PacketHooker implements Listener {
 			throw new HookAlreadyRegistered("Event listener is already registered by another plugin.");
 		}
 
-		$interceptor = SimplePacketHandler::createInterceptor($registrant, EventPriority::NORMAL, false);
-		$interceptor->interceptOutgoing(function(AvailableCommandsPacket $pk, NetworkSession $target) : bool{
-			if(self::$isIntercepting)return true;
-			$p = $target->getPlayer();
-			if($p === null){
-				return true;
+		Server::getInstance()->getPluginManager()->registerEvents(new self(), $registrant);
+		self::$isRegistered = true;
+	}
+
+	public function onDataPacketSend(DataPacketSendEvent $event) : void{
+		$targets = $event->getTargets();
+		if(count($targets) !== 1){
+			return;
+		}
+		$player = $targets[0]->getPlayer();
+		if($player === null){
+			return;
+		}
+
+		$packets = $event->getPackets();
+		$modified = false;
+		foreach($packets as $index => $packet){
+			if(!$packet instanceof AvailableCommandsPacket){
+				continue;
 			}
-			$disassembled = AvailableCommandsPacketDisassembler::disassemble($pk);
+			$disassembled = AvailableCommandsPacketDisassembler::disassemble($packet);
 			$commandDataList = $disassembled->commandData;
 			foreach($commandDataList as $commandData) {
 				$cmd = Server::getInstance()->getCommandMap()->getCommand($commandData->getName());
 				if($cmd instanceof BaseCommand) {
 					foreach($cmd->getConstraints() as $constraint){
-						if(!$constraint->isVisibleTo($p)){
+						if(!$constraint->isVisibleTo($player)){
 							continue 2;
 						}
 					}
-					$commandData->overloads = self::generateOverloads($p, $cmd);
+					$commandData->overloads = self::generateOverloads($player, $cmd);
 				}
 
 			}
-			self::$isIntercepting = true;
 			//TODO: passing all soft enums here is probably not necessary? they should be referenced by the command parameters already
-			$target->sendDataPacket(AvailableCommandsPacketAssembler::assemble($commandDataList, [], array_values(SoftEnumStore::getEnums())));
-			self::$isIntercepting = false;
-			return false;
-		});
-		
-		self::$isRegistered = true;
+			$packets[$index] = AvailableCommandsPacketAssembler::assemble($commandDataList, [], array_values(SoftEnumStore::getEnums()));
+			$modified = true;
+		}
+
+		if($modified){
+			$event->setPackets($packets);
+		}
 	}
 
 	/**

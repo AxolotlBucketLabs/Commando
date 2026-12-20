@@ -12,22 +12,21 @@ Commando is a command framework virion for Axolotl-PM. It parses named arguments
 | Component | Requirement |
 | --- | --- |
 | PHP | 8.4 or newer |
-| Axolotl-PM | API 5.51.2 |
-| PacketHandler | Virion `PacketHandler` version `0.1.10` |
+| Axolotl-PM | API 5.53.0 |
 
-Commando is a library, not a standalone plugin. Include it and its declared `PacketHandler` dependency in the consumer plugin's build. The library manifest declares that dependency in `virion.yml`.
+Commando is a library, not a standalone plugin. It uses Axolotl-PM's packet send event to update command metadata for each player's available commands packet.
 
 ## Install with DevTools
 
-Place the Commando source folder under the server's `virions/` directory. Add the matching `PacketHandler` source folder under `virions/PacketHandler/`. Declare Commando in the consumer plugin's `devtools.yml`:
+Place the Commando source folder under the server's `virions/` directory. Declare Commando in the consumer plugin's `devtools.yml`:
 
 ```yaml
 virions:
   - name: Commando
-    version: "3.3.0"
+    version: "3.3.1"
 ```
 
-DevTools checks the dependency declared by Commando and loads the compatible virion set. See the DevTools [shared virion guide](https://github.com/AxolotlBucketLabs/DevTools/blob/v4.1.1/docs/shared-virions.md) for Composer based builds and dependency preparation.
+See the DevTools [shared virion guide](https://github.com/AxolotlBucketLabs/DevTools/blob/main/docs/shared-virions.md) for Composer based builds and dependency preparation.
 
 ## Register the packet hook
 
@@ -94,7 +93,7 @@ Use `BaseSubCommand` for subcommands. Add `BaseConstraint` implementations to re
 
 ## Build
 
-The GitHub Actions workflow uses AxolotlBucketLabs DevTools `v4.1.1` to build and inspect a virion PHAR. It runs PHPStan at `max` against the locked Axolotl-PM `5.51.2` source and uploads the PHAR as a workflow artifact. The workflow does not publish a GitHub release.
+The GitHub Actions workflow uses AxolotlBucketLabs DevTools `@latest` to build and inspect a virion PHAR. It runs PHPStan at `max` against Axolotl-PM `5.53.0` and uploads the PHAR as a workflow artifact. The workflow does not publish a GitHub release.
 
 To build from an Axolotl-PM server with DevTools installed, run:
 
